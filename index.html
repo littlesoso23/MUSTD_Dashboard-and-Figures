@@ -494,6 +494,14 @@ body {
   font-family:'IBM Plex Mono',monospace;
 }
 .del-btn:hover { color:var(--coral); }
+/* ── RETENTION ─────────────────────────────────────────── */
+.load-note{display:none;margin-bottom:1rem;padding:8px 12px;font-size:11px;color:var(--ochre);background:var(--ochre-pale);border-left:2px solid var(--ochre);}
+.due-grid{grid-template-columns:repeat(6,1fr);}
+.due-grid input.typed{border-color:var(--plum);background:var(--plum-pale);}
+.due-note{padding:0.75rem 1.5rem 1rem;font-size:11px;color:var(--ink-2);line-height:1.7;}
+.due-note strong{color:var(--ink);}
+.tp-select{font-family:'IBM Plex Mono',monospace;font-size:11px;margin-left:8px;padding:3px 6px;border:1px solid var(--rule);background:var(--white);color:var(--ink);}
+@media (max-width:800px){.due-grid{grid-template-columns:repeat(3,1fr);}.metric-row{grid-template-columns:repeat(2,1fr);}}
 </style>
 </head>
 <body>
@@ -501,19 +509,20 @@ body {
 <div class="header">
   <div class="header-wordmark">
     <div class="header-title">Aim 2 — Participation Tracker</div>
-    <div class="header-meta">APR 2025 → DEC 2026 &nbsp;&middot;&nbsp; BASELINE GOAL: <span id="goalDisplay">800</span></div>
+    <div class="header-meta">MUST-D &nbsp;&middot;&nbsp; BASELINE GOAL: <span id="goalDisplay">1000</span> &nbsp;&middot;&nbsp; RETENTION TARGET: 70%</div>
   </div>
   <nav class="nav">
-    <button class="nav-btn active" onclick="showTab('dashboard')">Dashboard</button>
-    <button class="nav-btn" onclick="showTab('data')">Edit data</button>
+    <button class="nav-btn active" data-tab="dashboard" onclick="showTab('dashboard')">Enrollment</button>
+    <button class="nav-btn" data-tab="retention" onclick="showTab('retention')">Retention</button>
+    <button class="nav-btn" data-tab="data" onclick="showTab('data')">Edit data</button>
   </nav>
 </div>
 
 <div class="page">
+<div id="loadNote" class="load-note"></div>
 
-<!-- ═══════════════ DASHBOARD ═══════════════ -->
+<!-- ═══════════════ ENROLLMENT ═══════════════ -->
 <div id="dashboard" class="section active">
-
   <div class="metric-row" id="metricGrid"></div>
   <div class="annotation-strip" id="annotationBox"></div>
 
@@ -581,10 +590,72 @@ body {
 
 </div>
 
+<!-- ═══════════════ RETENTION ═══════════════ -->
+<div id="retention" class="section">
+
+  <div class="metric-row" id="retMetrics"></div>
+
+  <div class="data-section">
+    <div class="data-section-header">
+      <h3>Due at each time point &middot; as of <span id="retAsOf"></span></h3>
+      <button class="btn-ghost" onclick="resetDue()">Reset to estimate</button>
+    </div>
+    <div class="input-grid due-grid" id="dueInputs"></div>
+    <div class="due-note">
+      <strong>Due</strong> = people whose survey has been sent: completed + expired (+ anyone still inside their window).<br>
+      Until NeuroUX due counts are entered, due is estimated from baseline completions 2, 4, 6&hellip; months earlier (EMA bursts about 2 weeks after). Type a NeuroUX number in a box to use it instead. Typed numbers are not saved.
+    </div>
+  </div>
+
+  <div class="data-section">
+    <div class="data-section-header"><h3>Latest counts</h3></div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Time point</th><th>Completed</th><th>Added since last meeting</th><th>Due</th><th>Retention</th><th>vs 70% target</th></tr></thead>
+        <tbody id="retBody"></tbody>
+      </table>
+    </div>
+    <div class="due-note" style="border-top:1px solid var(--rule-2);">* typed in above. &ldquo;Early&rdquo; = most of the people due were only due recently, so many windows are still open.</div>
+  </div>
+
+  <div class="fig-card">
+    <div class="section-label">Figure 4</div>
+    <div class="section-heading">Retention at each time point</div>
+    <div class="section-sub">Completed &divide; due, for each bimonthly survey and its EMA burst. Lighter bars are early.</div>
+    <div style="position:relative;width:100%;height:320px;"><canvas id="retBar"></canvas></div>
+  </div>
+
+  <div class="fig-card">
+    <div class="section-label">Figure 5</div>
+    <div class="section-heading">Follow-up pipeline</div>
+    <div class="section-sub">Due, completed and the 70% goal over time for one time point.
+      <select id="pipeSel" class="tp-select" onchange="renderPipeline()"></select>
+    </div>
+    <div style="position:relative;width:100%;height:320px;"><canvas id="pipeChart"></canvas></div>
+  </div>
+
+  <div class="fig-card">
+    <div class="section-label">Figure 6</div>
+    <div class="section-heading">Completed surveys by week</div>
+    <div class="section-sub">Running totals reported at each weekly operations meeting.</div>
+    <div style="position:relative;width:100%;height:320px;"><canvas id="runChart"></canvas></div>
+    <div class="calc"><div class="calc-row"><span class="calc-k">Retention</span><span class="calc-v">completed &divide; due</span></div><div class="calc-row"><span class="calc-k">Due</span><span class="calc-v">completed + expired (+ still in window)</span></div><div class="calc-row"><span class="calc-k">Target</span><span class="calc-v calc-plain">70%, from the study&rsquo;s power analysis</span></div></div>
+  </div>
+
+</div>
+
 <!-- ═══════════════ DATA ═══════════════ -->
 <div id="data" class="section">
 
-  <p style="font-size:12px;color:var(--ink-3);margin:0 0 1rem;">Changes here are just for curiosity and exploring. They update the charts on this screen but are not saved, and the page goes back to the original, saved numbers when it’s reloaded.</p>
+  <div class="data-section">
+    <div class="data-section-header"><h3>Where the numbers come from</h3></div>
+    <div style="padding:1rem 1.5rem;font-size:12px;color:var(--ink-2);line-height:1.8;">
+      Source: <a id="sheetLink" href="#" target="_blank" rel="noopener" style="color:var(--blue);">tracker spreadsheet</a> (team access)<br>
+      To update: 1. add a row to the weekly or monthly log in the spreadsheet &nbsp;2. download that tab as CSV &nbsp;3. upload it to the <span class="mpill">data/</span> folder on GitHub, replacing the file with the same name.
+    </div>
+  </div>
+
+  <p style="font-size:12px;color:var(--ink-3);margin:0 0 1rem;">Changes below are for exploring only. They update the charts on this screen but are not saved, and the page goes back to the saved numbers when it&rsquo;s reloaded.</p>
 
   <div class="data-section">
     <div class="data-section-header">
@@ -634,11 +705,17 @@ body {
     </div>
   </div>
 
+  <div class="data-section">
+    <div class="data-section-header"><h3>Weekly retention log</h3></div>
+    <div class="tbl-wrap"><table class="tbl"><thead id="wkHead"></thead><tbody id="wkBody"></tbody></table></div>
+  </div>
+
 </div>
 </div><!-- /page -->
 
 <script>
-const ALL_MONTHS=['Apr-25','May-25','Jun-25','Jul-25','Aug-25','Sep-25','Oct-25','Nov-25','Dec-25','Jan-26','Feb-26','Mar-26','Apr-26','May-26','Jun-26','Jul-26','Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26'];
+const BASE_MONTHS=['Apr-25','May-25','Jun-25','Jul-25','Aug-25','Sep-25','Oct-25','Nov-25','Dec-25','Jan-26','Feb-26','Mar-26','Apr-26','May-26','Jun-26','Jul-26','Aug-26','Sep-26','Oct-26','Nov-26','Dec-26'];
+let ALL_MONTHS=BASE_MONTHS.slice();
 const ANNUAL_GOAL=1000;
 const GOAL_END='Dec-26';   // month the goal line reaches 1,000 (change here if the end date moves)
 const DEFAULT_DATA=[
@@ -764,14 +841,10 @@ function checkData(rows){
 function showTab(id){
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  document.querySelectorAll('.nav-btn').forEach(b=>{
-    const t=b.textContent.trim().toLowerCase();
-    b.classList.toggle('active',
-      (id==='dashboard'&&t==='dashboard')||
-      (id==='data'&&t==='edit data'));
-  });
+  document.querySelectorAll('.nav-btn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
   if(id==='dashboard') renderDashboard();
-  if(id==='data')      renderDataTable();
+  if(id==='retention') renderRetention();
+  if(id==='data')      {renderDataTable();renderWeeklyTable();}
 }
 
 // ── DASHBOARD ─────────────────────────────────────
@@ -1203,7 +1276,7 @@ function addRow(){
   renderDataTable();
 }
 function deleteRow(m){rawData=rawData.filter(d=>d.month!==m);renderDataTable();}
-function resetData(){rawData=JSON.parse(JSON.stringify(DEFAULT_DATA));renderDataTable();}
+function resetData(){rawData=JSON.parse(JSON.stringify(LOADED_MONTHLY));renderDataTable();}
 
 // Add a month by entering CUMULATIVE (aggregate) all-time totals.
 // The function subtracts the cumulative total of all PRIOR months to
@@ -1270,7 +1343,298 @@ function addFromAggregate(){
   renderDataTable();
 }
 
-renderDashboard();
+// ═══════════════ CSV LOADING ═══════════════
+// The page reads two files from the data/ folder in this repo.
+// Upload a new download from the spreadsheet with the same name to update the page.
+const MONTHLY_FILES=['data/enrollment_monthly.csv','data/MUST D retention counts - Enrollment - monthly log.csv','data/MUST_D_retention_counts_-_Enrollment_-_monthly_log.csv'];
+const WEEKLY_FILES=['data/retention_weekly.csv','data/MUST D retention counts - Retention - weekly log.csv','data/MUST_D_retention_counts_-_Retention_-_weekly_log.csv'];
+const SHEET_URL='https://claude.ai/artifact/8ofvCXu8kcvKj5kk9BpuUD';
+const RETENTION_TARGET=0.70;   // study power analysis assumed 70% retention
+
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DEFAULT_WEEKLY=[
+ ['2026-07-01',401,636,122,39,null,null,null,null,75,8,null,null,null,null],
+ ['2026-07-08',415,null,171,49,null,null,null,null,null,null,null,null,null,null],
+ ['2026-07-15',423,689,142,54,null,null,null,null,90,17,null,null,null,null],
+ ['2026-08-05',539,839,192,79,null,null,null,null,106,39,null,null,null,null],
+ ['2026-08-12',576,882,210,89,6,null,null,null,118,49,null,null,null,null],
+ ['2026-08-19',594,921,216,94,9,null,null,null,126,53,null,null,null,null],
+ ['2026-08-26',625,955,226,106,17,null,null,null,134,60,2,null,null,null],
+ ['2026-09-02',665,1019,241,126,29,null,null,null,143,65,11,null,null,null],
+ ['2026-09-09',676,1039,249,127,37,null,null,null,154,72,18,null,null,null],
+ ['2026-09-16',709,1077,264,135,42,null,null,null,167,79,28,null,null,null],
+ ['2026-09-30',740,1139,290,148,55,null,null,null,181,85,40,null,null,null],
+ ['2026-10-07',770,1169,330,165,59,null,null,null,189,99,45,null,null,null],
+ ['2026-10-14',792,1194,350,176,66,9,null,null,208,109,49,null,null,null],
+ ['2026-10-21',802,1220,367,182,74,18,null,null,224,119,56,null,null,null],
+ ['2026-10-28',815,1244,386,198,83,32,null,null,235,124,65,8,null,null],
+ ['2026-11-04',829,1262,408,203,87,33,null,null,243,131,69,15,null,null],
+ ['2026-11-18',858,1297,437,221,101,45,null,null,277,154,82,29,null,null],
+ ['2026-12-02',869,1310,467,264,129,64,null,null,303,171,94,44,null,null],
+ ['2026-12-09',883,1324,486,289,148,77,2,null,313,182,102,47,null,null],
+ ['2026-12-16',891,1349,496,300,155,86,12,null,323,198,113,53,null,null]
+];
+const TP_KEYS=['m2','m4','m6','m8','m10','m12','e1','e2','e3','e4','e5','e6'];
+const TPS=[
+  {key:'m2',label:'2M',months:2,ema:false},{key:'m4',label:'4M',months:4,ema:false},{key:'m6',label:'6M',months:6,ema:false},
+  {key:'m8',label:'8M',months:8,ema:false},{key:'m10',label:'10M',months:10,ema:false},{key:'m12',label:'12M',months:12,ema:false},
+  {key:'e1',label:'EMA 1',months:2,ema:true},{key:'e2',label:'EMA 2',months:4,ema:true},{key:'e3',label:'EMA 3',months:6,ema:true},
+  {key:'e4',label:'EMA 4',months:8,ema:true},{key:'e5',label:'EMA 5',months:10,ema:true},{key:'e6',label:'EMA 6',months:12,ema:true}
+];
+function weeklyFromArrays(arr){return arr.map(r=>{const o={date:new Date(r[0]+'T12:00:00'),baseline:r[1],dashboard:r[2]};TP_KEYS.forEach((k,i)=>o[k]=r[3+i]);return o;});}
+
+let LOADED_MONTHLY=JSON.parse(JSON.stringify(DEFAULT_DATA));
+let weeklyData=weeklyFromArrays(DEFAULT_WEEKLY);
+let dueOverride={};          // what someone types in the due boxes (not saved)
+let loadNotes=[];
+
+function parseCSV(text){
+  const rows=[];let row=[],cell='',q=false;
+  text=text.replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','){row.push(cell);cell='';}
+    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&text[i+1]==='\n')i++; row.push(cell);rows.push(row);row=[];cell=''; }
+    else cell+=ch;
+  }
+  if(cell!==''||row.length){row.push(cell);rows.push(row);}
+  return rows.filter(r=>r.some(c=>c.trim()!==''));
+}
+const cnum=v=>{if(v==null)return null;v=String(v).replace(/,/g,'').trim();return v===''||isNaN(+v)?null:+v;};
+function monthKey(y,m){return MON[m]+'-'+String(y).slice(-2);}   // m = 0..11
+function parseMonthCell(v){
+  v=String(v).trim();let m;
+  if((m=v.match(/^([A-Za-z]{3})[A-Za-z]*[-\s]+(\d{2}|\d{4})$/))){const mi=MON.findIndex(x=>x.toLowerCase()===m[1].toLowerCase());if(mi>=0)return monthKey(m[2].length===2?2000+(+m[2]):+m[2],mi);}
+  const d=parseDateCell(v);return d?monthKey(d.getFullYear(),d.getMonth()):null;
+}
+function parseDateCell(v){
+  v=String(v).trim();let m;
+  if((m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)))return new Date(+m[1],+m[2]-1,+m[3],12);
+  if((m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/)))return new Date(m[3].length===2?2000+(+m[3]):+m[3],+m[1]-1,+m[2],12);
+  if((m=v.match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/))){const mi=MON.findIndex(x=>x.toLowerCase()===m[1].toLowerCase());if(mi>=0)return new Date(+m[3],mi,+m[2],12);}
+  return null;
+}
+function colFinder(header){
+  const h=header.map(x=>x.toLowerCase().trim());
+  return (...names)=>{for(const n of names){const i=h.findIndex(x=>x===n||x.startsWith(n));if(i>=0)return i;}return -1;};
+}
+function monthlyFromCSV(text){
+  const rows=parseCSV(text);if(rows.length<2)return null;
+  const f=colFinder(rows[0]);
+  const c={month:f('month'),registry:f('registry'),dashboard:f('dashboard'),completed:f('bl completed'),expired:f('bl expired'),dxDash:f('dx dashboard'),dxBL:f('dx bl')};
+  if(c.month<0||c.dashboard<0||c.completed<0)return null;
+  const out=[];
+  for(const r of rows.slice(1)){
+    const m=parseMonthCell(r[c.month]||'');if(!m)continue;
+    const g=k=>c[k]>=0?cnum(r[c[k]]):null;
+    if(g('dashboard')==null&&g('completed')==null)continue;
+    out.push({month:m,registry:g('registry'),dashboard:g('dashboard'),completed:g('completed'),expired:g('expired'),dxDash:g('dxDash'),dxBL:g('dxBL')});
+  }
+  return out.length?out:null;
+}
+function weeklyFromCSV(text){
+  const rows=parseCSV(text);if(rows.length<2)return null;
+  const f=colFinder(rows[0]);
+  const c={date:f('meeting date','date'),baseline:f('baseline'),dashboard:f('on dashboard','dashboard')};
+  TPS.forEach(t=>{c[t.key]=t.ema?f('ema '+t.key.slice(1)):f('bimonthly '+t.label.toLowerCase(),t.label.toLowerCase());});
+  if(c.date<0)return null;
+  const out=[];
+  for(const r of rows.slice(1)){
+    const d=parseDateCell(r[c.date]||'');if(!d)continue;
+    const o={date:d,baseline:c.baseline>=0?cnum(r[c.baseline]):null,dashboard:c.dashboard>=0?cnum(r[c.dashboard]):null};
+    TPS.forEach(t=>o[t.key]=c[t.key]>=0?cnum(r[c[t.key]]):null);
+    out.push(o);
+  }
+  out.sort((a,b)=>a.date-b.date);
+  return out.length?out:null;
+}
+async function fetchFirst(files){
+  for(const f of files){
+    try{const r=await fetch(encodeURI(f),{cache:'no-store'});if(r.ok)return {name:f,text:await r.text()};}catch(e){}
+  }
+  return null;
+}
+function extendMonths(rows){
+  // timeline runs Apr-25 → Dec-26, and grows if the data goes past it
+  const abs=k=>{const [m,y]=k.split('-');return (2000+(+y))*12+MON.indexOf(m);};
+  let last=abs(BASE_MONTHS[BASE_MONTHS.length-1]);
+  rows.forEach(r=>{const a=abs(r.month);if(a>last)last=a;});
+  const out=[];for(let a=abs(BASE_MONTHS[0]);a<=last;a++)out.push(monthKey(Math.floor(a/12),a%12));
+  ALL_MONTHS=out;
+}
+async function loadData(){
+  const m=await fetchFirst(MONTHLY_FILES), w=await fetchFirst(WEEKLY_FILES);
+  const md=m?monthlyFromCSV(m.text):null, wd=w?weeklyFromCSV(w.text):null;
+  if(md){LOADED_MONTHLY=md;} else loadNotes.push('Monthly CSV not found, so this page shows its saved copy.');
+  if(wd){weeklyData=wd;} else loadNotes.push('Weekly CSV not found, so this page shows its saved copy.');
+  rawData=JSON.parse(JSON.stringify(LOADED_MONTHLY));
+  extendMonths(rawData);
+  const n=document.getElementById('loadNote');
+  n.innerHTML=loadNotes.join(' ');n.style.display=loadNotes.length?'block':'none';
+}
+
+// ═══════════════ RETENTION ═══════════════
+const absOfKey=k=>{const [m,y]=k.split('-');return (2000+(+y))*12+MON.indexOf(m);};
+const absOfDate=d=>d.getFullYear()*12+d.getMonth();
+const fmtDate=d=>MON[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear();
+const fmtShort=d=>MON[d.getMonth()]+' '+d.getDate();
+
+// Baseline completions by calendar month, from the monthly log.
+function blByMonth(){const o={};LOADED_MONTHLY.forEach(r=>{o[absOfKey(r.month)]=(o[absOfKey(r.month)]||0)+(r.completed||0);});return o;}
+
+// Estimated due on a date: everyone who completed baseline at least N months earlier
+// (by calendar month). EMA bursts start about 2 weeks after the bimonthly survey.
+function dueEstimate(date,tp){
+  const d=tp.ema?new Date(date.getTime()-14*864e5):date;
+  const target=absOfDate(d)-tp.months, bl=blByMonth();
+  let total=0,latestCohort=0;
+  Object.keys(bl).forEach(a=>{a=+a;if(a<=target){total+=bl[a];if(a===target)latestCohort=bl[a];}});
+  return {due:total,earlyShare:total>0?latestCohort/total:0};
+}
+function latestWeek(){return weeklyData[weeklyData.length-1];}
+function prevWeek(){return weeklyData.length>1?weeklyData[weeklyData.length-2]:null;}
+function dueFor(tp){
+  const est=dueEstimate(latestWeek().date,tp);
+  const o=dueOverride[tp.key];
+  return {due:o!=null?o:est.due,est:est.due,typed:o!=null,early:o==null&&est.earlyShare>0.5};
+}
+function retentionRows(){
+  const L=latestWeek(),P=prevWeek();
+  return TPS.map(tp=>{
+    const done=L[tp.key], d=dueFor(tp);
+    const rate=(done!=null&&d.due>0)?done/d.due:null;
+    return {tp,done,added:(done!=null&&P&&P[tp.key]!=null)?done-P[tp.key]:null,due:d.due,est:d.est,typed:d.typed,early:d.early,rate};
+  });
+}
+
+function renderDueInputs(){
+  const box=document.getElementById('dueInputs');
+  box.innerHTML=TPS.map(tp=>{
+    const d=dueFor(tp);
+    return '<div class="input-col"><label>'+tp.label+'</label><input type="number" min="0" data-k="'+tp.key+'" value="'+(d.due||'')+'" class="'+(d.typed?'typed':'')+'"></div>';
+  }).join('');
+  box.querySelectorAll('input').forEach(inp=>inp.addEventListener('change',e=>{
+    const v=cnum(e.target.value);
+    if(v==null)delete dueOverride[e.target.dataset.k]; else dueOverride[e.target.dataset.k]=v;
+    renderRetention();
+  }));
+}
+function resetDue(){dueOverride={};renderRetention();}
+
+function renderRetention(){
+  if(!weeklyData.length)return;
+  const L=latestWeek(), rows=retentionRows();
+  document.getElementById('retAsOf').textContent=fmtDate(L.date);
+  renderDueInputs();
+  const pc=v=>v==null?'—':Math.round(v*100)+'%';
+  const r2=rows.find(r=>r.tp.key==='m2'), e1=rows.find(r=>r.tp.key==='e1');
+  document.getElementById('retMetrics').innerHTML=
+    '<div class="metric-cell"><div class="metric-cell-label">As of</div><div class="metric-cell-value" style="font-size:20px;">'+fmtShort(L.date)+'</div><div class="metric-cell-sub">latest weekly meeting</div></div>'+
+    '<div class="metric-cell"><div class="metric-cell-label">Baseline completed</div><div class="metric-cell-value c-green">'+(L.baseline??'—')+'</div><div class="metric-cell-sub">enrolled</div></div>'+
+    '<div class="metric-cell"><div class="metric-cell-label">2M retention</div><div class="metric-cell-value c-blue">'+pc(r2.rate)+'</div><div class="metric-cell-sub">'+(r2.done??'—')+' of '+r2.due+' due</div></div>'+
+    '<div class="metric-cell"><div class="metric-cell-label">EMA 1 retention</div><div class="metric-cell-value c-plum">'+pc(e1.rate)+'</div><div class="metric-cell-sub">'+(e1.done??'—')+' of '+e1.due+' due</div></div>'+
+    '<div class="metric-cell"><div class="metric-cell-label">Target</div><div class="metric-cell-value c-coral">70%</div><div class="metric-cell-sub">at each time point</div></div>';
+
+  const cell=(v,st)=>'<td'+(st?' style="'+st+'"':'')+'>'+(v==null||v===''?'<span style="color:var(--rule)">—</span>':v)+'</td>';
+  document.getElementById('retBody').innerHTML=rows.map(r=>{
+    const gap=r.rate==null?null:Math.round((r.rate-RETENTION_TARGET)*100);
+    const col=r.rate==null?'':(r.rate>=RETENTION_TARGET?'color:var(--green)':'color:var(--coral)');
+    return '<tr>'+cell(r.tp.label)+cell(r.done)+cell(r.added==null?null:(r.added>=0?'+':'')+r.added)+
+      cell(r.due?r.due+(r.typed?' *':''):null)+cell(r.rate==null?null:pc(r.rate)+(r.early?' (early)':''),col)+
+      cell(gap==null?null:(gap>=0?'+':'')+gap+' pts',col)+'</tr>';
+  }).join('');
+
+  renderRetBar(rows);
+  renderPipeline();
+  renderRunning();
+}
+
+const hLinePlugin=(val,color,label)=>({id:'hline'+label,afterDatasetsDraw(chart){
+  const y=chart.scales.y.getPixelForValue(val),ctx=chart.ctx;
+  ctx.save();ctx.setLineDash([6,4]);ctx.strokeStyle=color;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(chart.scales.x.left,y);ctx.lineTo(chart.scales.x.right,y);ctx.stroke();
+  ctx.setLineDash([]);ctx.font='10px IBM Plex Mono,monospace';ctx.fillStyle=color;ctx.textAlign='right';
+  ctx.fillText(label,chart.scales.x.right,y-5);ctx.restore();
+}});
+const tickStyle={color:'#8A8A84',font:{family:'IBM Plex Mono',size:10}};
+
+function renderRetBar(rows){
+  const labels=['2M · EMA 1','4M · EMA 2','6M · EMA 3','8M · EMA 4','10M · EMA 5','12M · EMA 6'];
+  const bi=rows.filter(r=>!r.tp.ema), em=rows.filter(r=>r.tp.ema);
+  const val=r=>r.rate==null?null:Math.round(r.rate*100);
+  const shade=(base,list)=>list.map(r=>r.early?base.replace('1)','0.35)'):base);
+  if(charts.retBar)charts.retBar.destroy();
+  charts.retBar=new Chart(document.getElementById('retBar'),{
+    type:'bar',plugins:[hLinePlugin(70,'#C4451E','70% target')],
+    data:{labels,datasets:[
+      {label:'Bimonthly',data:bi.map(val),backgroundColor:shade('rgba(27,79,138,1)',bi),borderWidth:0},
+      {label:'EMA',data:em.map(val),backgroundColor:shade('rgba(91,45,110,1)',em),borderWidth:0}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:12,font:{family:'IBM Plex Mono',size:10},color:'#8A8A84'}},
+        tooltip:{callbacks:{label:c=>{const r=(c.datasetIndex===0?bi:em)[c.dataIndex];return r.rate==null?' no data yet':' '+r.tp.label+': '+r.done+' of '+r.due+' due ('+val(r)+'%)'+(r.early?' — early, many windows still open':'');}}}},
+      scales:{y:{beginAtZero:true,max:100,ticks:{...tickStyle,callback:v=>v+'%'},grid:{color:'rgba(0,0,0,0.04)'}},x:{grid:{display:false},ticks:tickStyle}}}
+  });
+}
+
+function renderPipeline(){
+  const sel=document.getElementById('pipeSel');
+  if(!sel.options.length)sel.innerHTML=TPS.map(t=>'<option value="'+t.key+'">'+t.label+'</option>').join('');
+  const tp=TPS.find(t=>t.key===sel.value)||TPS[0];
+  const labels=weeklyData.map(w=>fmtShort(w.date));
+  const due=weeklyData.map((w,i)=>{if(i===weeklyData.length-1&&dueOverride[tp.key]!=null)return dueOverride[tp.key];const d=dueEstimate(w.date,tp).due;return d>0?d:null;});
+  const done=weeklyData.map(w=>w[tp.key]);
+  const goal=due.map(d=>d==null?null:Math.round(d*RETENTION_TARGET));
+  if(charts.pipe)charts.pipe.destroy();
+  charts.pipe=new Chart(document.getElementById('pipeChart'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Due',data:due,borderColor:'#1B4F8A',borderWidth:2,pointRadius:3,pointBackgroundColor:'#1B4F8A',tension:0.2,spanGaps:true},
+      {label:'70% of due',data:goal,borderColor:'#C4451E',borderDash:[8,4],borderWidth:1.5,pointRadius:0,tension:0.2,spanGaps:true},
+      {label:'Completed',data:done,borderColor:'#1A7A5E',borderWidth:2,pointRadius:3,pointBackgroundColor:'#1A7A5E',tension:0.2,spanGaps:true}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:14,font:{family:'IBM Plex Mono',size:10},color:'#8A8A84'}},
+        tooltip:{callbacks:{afterBody:items=>{const i=items[0].dataIndex;return (due[i]&&done[i]!=null)?'Retention: '+Math.round(done[i]/due[i]*100)+'%':'';}}}},
+      scales:{y:{beginAtZero:true,ticks:tickStyle,grid:{color:'rgba(0,0,0,0.04)'},title:{display:true,text:'People',color:'#8A8A84',font:{family:'IBM Plex Sans',size:10}}},x:{grid:{display:false},ticks:{...tickStyle,maxRotation:45}}}}
+  });
+}
+
+function renderRunning(){
+  const labels=weeklyData.map(w=>fmtShort(w.date));
+  const blues=['#1B4F8A','#2E6BB0','#4C88C8','#74A6DA','#9DC2E8','#C3DAF1'];
+  const plums=['#5B2D6E','#7A4590','#9563AA','#B086C2','#C9A9D7','#E0CDE8'];
+  const ds=[];
+  TPS.forEach((tp,i)=>{
+    const data=weeklyData.map(w=>w[tp.key]);
+    if(!data.some(v=>v!=null))return;
+    ds.push({label:tp.ema?tp.label:'Bimonthly '+tp.label,data,borderColor:tp.ema?plums[i-6]:blues[i],borderDash:tp.ema?[5,3]:[],borderWidth:2,pointRadius:2,tension:0.2,spanGaps:true});
+  });
+  if(charts.run)charts.run.destroy();
+  charts.run=new Chart(document.getElementById('runChart'),{
+    type:'line',data:{labels,datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:14,font:{family:'IBM Plex Mono',size:10},color:'#8A8A84'}}},
+      scales:{y:{beginAtZero:true,ticks:tickStyle,grid:{color:'rgba(0,0,0,0.04)'},title:{display:true,text:'Completed (running total)',color:'#8A8A84',font:{family:'IBM Plex Sans',size:10}}},x:{grid:{display:false},ticks:{...tickStyle,maxRotation:45}}}}
+  });
+}
+
+function renderWeeklyTable(){
+  const head='<tr><th>Meeting</th><th>Baseline</th><th>Dashboard</th>'+TPS.map(t=>'<th>'+t.label+'</th>').join('')+'</tr>';
+  document.getElementById('wkHead').innerHTML=head;
+  const cv=v=>'<td>'+(v==null?'<span style="color:var(--rule)">—</span>':v)+'</td>';
+  document.getElementById('wkBody').innerHTML=[...weeklyData].reverse().map(w=>'<tr><td>'+fmtDate(w.date)+'</td>'+cv(w.baseline)+cv(w.dashboard)+TPS.map(t=>cv(w[t.key])).join('')+'</tr>').join('');
+}
+
+async function init(){
+  await loadData();
+  document.getElementById('sheetLink').href=SHEET_URL;
+  renderDashboard();
+}
+init();
+
 </script>
 </body>
 </html>
