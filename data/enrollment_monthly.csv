@@ -1,0 +1,11 @@
+﻿Month,Registry,Dashboard,BL completed,BL expired,Dx dashboard,Dx BL,Completion % (calc),Expiry % (calc),Cum dashboard (calc),Cum completed (calc),Cum expired (calc),Cum active (calc),Check this
+Feb 2026,494,121,71,37,24,16,59%,31%,121,71,37,13,
+Mar 2026,333,88,61,32,22,12,69%,36%,209,132,69,8,
+Apr 2026,540,143,96,43,37,26,67%,30%,352,228,112,12,
+May 2026,479,125,83,41,46,34,66%,33%,477,311,153,13,
+Jun 2026,774,159,105,60,86,57,66%,38%,636,416,213,7,
+Jul 2026,655,202,122,65,177,113,60%,32%,838,538,278,22,
+Aug 2026,585,172,127,55,178,124,74%,32%,1010,665,333,12,Dx dashboard (178) is more than total dashboard (172).
+Sep 2026,328,143,93,49,74,52,65%,34%,1153,758,382,13,
+Oct 2026,368,107,70,39,31,19,65%,36%,1260,828,421,11,"Expired was 12 in an earlier table, 39 in the newer one."
+Nov 2026,147,50,42,7,32,22,84%,14%,1310,870,428,12,Preliminary: some baseline windows were still open.
